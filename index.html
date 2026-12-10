@@ -1691,7 +1691,21 @@
         opacity: 1;
         transform: translateY(0);
       }
+
+      /* ── 3D layer (fx3d.js) ── */
+      .page { position: relative; z-index: 1; }
+      #fx-hero { min-height: 82vh; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+        text-align: center; padding: 110px 20px 34px; pointer-events: none; }
+      #fx-hero .fx-k { font: 500 12px "Roboto Mono", monospace; letter-spacing: .32em; color: var(--cyan); text-transform: uppercase; }
+      #fx-hero .fx-t { font: 900 clamp(26px, 6vw, 60px)/1.05 "Inter", sans-serif; color: var(--white); margin: 10px 0 8px; letter-spacing: .04em;
+        text-shadow: 0 0 36px var(--green-glow); }
+      #fx-hero .fx-s { font: 400 14px "Roboto", sans-serif; color: var(--text); opacity: .8; }
+      #fx-hero .fx-cue { margin-top: 18px; font-size: 22px; color: var(--green); animation: fxBob 1.6s ease-in-out infinite; }
+      @keyframes fxBob { 50% { transform: translateY(8px); opacity: .5; } }
+      @media (prefers-reduced-motion: reduce) { #fx-hero .fx-cue { animation: none; } }
     </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+    <script src="/fx3d.js" defer></script>
   </head>
   <body>
     <!-- Wave Background Canvas -->
@@ -1727,6 +1741,12 @@
     <div class="corner-br"></div>
 
     <div class="page active" id="page-register">
+      <section id="fx-hero" aria-hidden="true">
+        <div class="fx-k">GESA UMaT · The Eye of the Engineer</div>
+        <div class="fx-t">MAP · MEASURE · INNOVATE</div>
+        <div class="fx-s">Scroll down to register your project</div>
+        <div class="fx-cue">↓</div>
+      </section>
       <div class="container">
         <!-- HEADER -->
         <header class="header">
