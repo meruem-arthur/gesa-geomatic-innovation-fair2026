@@ -91,14 +91,45 @@
     scene.add(m); shapes.push(m);
   }
 
+  // Total station (survey instrument): turns and tilts with scroll, shoots a laser
+  const dark = new T.MeshStandardMaterial({ color: 0x2a1840, roughness: .45, metalness: .6 });
+  const gold = new T.MeshStandardMaterial({ color: 0xfbbf24, roughness: .35, metalness: .7, emissive: 0x3a2a00 });
+  const ts = new T.Group(), head = new T.Group(), alidade = new T.Group(), scope = new T.Group();
+  const Y = new T.Vector3(0, 1, 0);
+  for (let i = 0; i < 3; i++) {                                   // tripod legs
+    const a = i * Math.PI * 2 / 3 + .5, foot = new T.Vector3(Math.cos(a) * 1.5, -3.2, Math.sin(a) * 1.5), len = foot.length();
+    const leg = new T.Mesh(new T.CylinderGeometry(.035, .06, len, 8), dark);
+    leg.position.copy(foot).multiplyScalar(.5); leg.quaternion.setFromUnitVectors(Y, foot.clone().normalize()); ts.add(leg);
+    const tip = new T.Mesh(new T.ConeGeometry(.08, .18, 8), gold); tip.position.copy(foot); tip.rotation.x = Math.PI; ts.add(tip);
+  }
+  const part = (geo, mat, x, y, z, parent) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+  part(new T.CylinderGeometry(.42, .5, .14, 24), gold, 0, .02, 0, head);                       // tribrach
+  part(new T.CylinderGeometry(.34, .34, .22, 24), dark, 0, .2, 0, alidade);                    // base
+  part(new T.BoxGeometry(.16, .95, .26), dark, -.34, .78, 0, alidade);                         // uprights
+  part(new T.BoxGeometry(.16, .95, .26), dark, .34, .78, 0, alidade);
+  part(new T.BoxGeometry(.05, .34, .22), new T.MeshBasicMaterial({ color: 0xfbbf24 }), .44, .7, 0, alidade); // screen
+  scope.position.set(0, 1.05, 0);
+  const tube = part(new T.CylinderGeometry(.14, .14, 1.15, 20), dark, 0, 0, 0, scope); tube.rotation.x = Math.PI / 2;
+  const lens = part(new T.TorusGeometry(.14, .035, 10, 24), gold, 0, 0, .58, scope);
+  part(new T.CircleGeometry(.11, 20), new T.MeshBasicMaterial({ color: 0xe879f9 }), 0, 0, .585, scope);
+  part(new T.BoxGeometry(.5, .06, .06), gold, 0, 0, 0, scope);                                 // trunnion axis
+  part(new T.BoxGeometry(.08, .1, .5), dark, 0, .2, -.1, scope);                               // carry handle
+  const beam = new T.Mesh(new T.CylinderGeometry(.012, .012, 12, 6),
+    new T.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: .5, blending: T.AdditiveBlending, depthWrite: false }));
+  beam.rotation.x = Math.PI / 2; beam.position.z = 6.6; scope.add(beam);
+  alidade.add(scope); head.add(alidade); head.position.y = 0; ts.add(head); scene.add(ts);
+  const sun = new T.DirectionalLight(0xffffff, .7); sun.position.set(-3, 5, 6); scene.add(sun);
+
   // State
   let mx = 0, my = 0, sc = scrollY, pHero = 1, last = performance.now(), time = 0;
   addEventListener('pointermove', e => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; });
   const resize = () => { R.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.5 : 2)); R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
   addEventListener('resize', resize); resize();
+  let kind = 'register', ab = 0;
   const heroAmount = () => {   // 0 = hero fully in view, 1 = scrolled past (or no hero on this tab)
-    const h = document.getElementById('fx-hero');
-    if (!h || !h.offsetParent) return 1;
+    const h = [...document.querySelectorAll('[data-fx-hero]')].find(e => e.offsetParent);
+    if (!h) return 1;
+    kind = h.dataset.fxHero;
     const r = h.getBoundingClientRect();
     return Math.min(1, Math.max(0, -r.top / (r.height * .75)));
   };
@@ -108,13 +139,13 @@
     requestAnimationFrame(frame);
     const dt = Math.min(.05, (now - last) / 1000) * (reduce ? .25 : 1); last = now; time += dt;
     const target = scrollY, vel = target - sc; sc += vel * .08;
-    pHero += (heroAmount() - pHero) * .08;
+    pHero += (heroAmount() - pHero) * .08; ab += ((kind === 'about' ? 1 : 0) - ab) * .08;
     const boost = reduce ? 0 : Math.min(2.5, Math.abs(vel) * .012);
 
     const hw = Math.tan(cam.fov * Math.PI / 360) * cam.position.z * cam.aspect;
-    rig.position.set(lerp(0, small ? 0 : hw * .72, pHero), lerp(small ? 1.3 : .5, small ? -2.2 : -.9, pHero), 0);
+    rig.position.set(lerp(lerp(0, small ? 0 : hw * .5, ab), small ? 0 : hw * .72, pHero), lerp(small ? 1.3 : .5, small ? -2.2 : -.9, pHero), 0);
     rig.scale.setScalar(lerp(small ? .85 : 1.15, small ? .55 : .62, pHero));
-    cv.style.opacity = lerp(1, small ? .3 : .42, pHero);
+    cv.style.opacity = lerp(lerp(1, .6, ab), small ? .3 : .42, pHero);
 
     globe.rotation.y = -Math.PI / 2 + time * .18 + sc * .0025;
     globe.rotation.x = .25 + my * .25;
@@ -138,6 +169,11 @@
       m.rotation.x += dt * u.rs * (1 + boost); m.rotation.y += dt * u.rs * .7;
     });
 
+    ts.position.set(-hw * (small ? .62 : .8), small ? -2.4 : -1.5, 1);
+    ts.scale.setScalar(small ? .42 : .62);
+    alidade.rotation.y = -.5 + sc * .004 * (reduce ? 0 : 1) + Math.sin(time * .5) * .25;
+    scope.rotation.x = -.12 + Math.sin(sc * .003 + time * .4) * .35;
+    beam.material.opacity = .35 + Math.sin(time * 6) * .15;
     cam.position.x += (mx * 1.2 - cam.position.x) * .04; cam.position.y += (-my * .8 - cam.position.y) * .04;
     cam.lookAt(0, 0, 0);
     R.render(scene, cam);
